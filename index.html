@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="一棟アパート投資の退場リスク診断。DSCR・退場ライン・ストレステスト・3つの購入ゲートを無料で試算する。">
+<title>買っていいか計算機</title>
+<style>
+  :root{
+    --paper:#F6F2E9; --raised:#FBF8F1; --ink:#26221E; --faded:#787064;
+    --line:#D9D2C3; --accent:#A93E29;
+    --good:#2E6B4E; --warn:#9A6A1B; --crit:#A93E29;
+    --good-bg:rgba(46,107,78,.08); --warn-bg:rgba(154,106,27,.08); --crit-bg:rgba(169,62,41,.07);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --paper:#201D19; --raised:#2A2621; --ink:#EDE6D8; --faded:#A79D8D;
+      --line:#3A352E; --accent:#C65A42;
+      --good:#5FA383; --warn:#C99A4B; --crit:#D06A52;
+      --good-bg:rgba(95,163,131,.12); --warn-bg:rgba(201,154,75,.12); --crit-bg:rgba(208,106,82,.12);
+    }
+  }
+  :root[data-theme="dark"]{
+    --paper:#201D19; --raised:#2A2621; --ink:#EDE6D8; --faded:#A79D8D;
+    --line:#3A352E; --accent:#C65A42;
+    --good:#5FA383; --warn:#C99A4B; --crit:#D06A52;
+    --good-bg:rgba(95,163,131,.12); --warn-bg:rgba(201,154,75,.12); --crit-bg:rgba(208,106,82,.12);
+  }
+  :root[data-theme="light"]{
+    --paper:#F6F2E9; --raised:#FBF8F1; --ink:#26221E; --faded:#787064;
+    --line:#D9D2C3; --accent:#A93E29;
+    --good:#2E6B4E; --warn:#9A6A1B; --crit:#A93E29;
+    --good-bg:rgba(46,107,78,.08); --warn-bg:rgba(154,106,27,.08); --crit-bg:rgba(169,62,41,.07);
+  }
+  *{box-sizing:border-box; margin:0}
+  body{
+    background:var(--paper); color:var(--ink);
+    font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","Source Han Serif JP",serif;
+    line-height:1.85; -webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(rgba(0,0,0,.018) 1px, transparent 1px),
+      radial-gradient(rgba(255,255,255,.02) 1px, transparent 1px);
+    background-size:7px 7px, 11px 11px;
+  }
+  .wrap{max-width:760px; margin:0 auto; padding:48px 20px 72px}
+  header{margin-bottom:40px}
+  .seal{
+    display:inline-block; background:var(--accent); color:#F6F2E9;
+    width:2.1em; height:2.1em; line-height:2.15em; text-align:center;
+    font-size:15px; border-radius:3px; transform:rotate(-2.5deg);
+    letter-spacing:0; margin-bottom:18px; user-select:none;
+  }
+  h1{font-size:clamp(26px,5vw,34px); font-weight:600; letter-spacing:.04em; text-wrap:balance}
+  .sub{color:var(--faded); margin-top:10px; font-size:15px}
+  .sub em{font-style:normal; color:var(--accent)}
+  h2{
+    font-size:16px; font-weight:600; letter-spacing:.14em; color:var(--faded);
+    margin:44px 0 14px; padding-bottom:8px; border-bottom:1px solid var(--line);
+  }
+  /* 入力 */
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:14px}
+  .field label{display:block; font-size:12.5px; color:var(--faded); letter-spacing:.06em; margin-bottom:4px}
+  .inputbox{display:flex; align-items:baseline; gap:6px; background:var(--raised);
+    border:1px solid var(--line); border-radius:4px; padding:8px 12px}
+  .inputbox:focus-within{border-color:var(--accent); outline:2px solid color-mix(in srgb, var(--accent) 25%, transparent)}
+  .inputbox input{
+    width:100%; border:none; background:transparent; color:var(--ink);
+    font:inherit; font-size:19px; font-variant-numeric:tabular-nums; text-align:right; outline:none;
+  }
+  .unit{color:var(--faded); font-size:12.5px; white-space:nowrap}
+  /* 判定 */
+  .verdict{border:1.5px solid var(--line); border-radius:6px; background:var(--raised);
+    padding:22px 24px; margin-top:8px}
+  .verdict .word{font-size:clamp(21px,4vw,26px); font-weight:600; letter-spacing:.05em}
+  .verdict .why{color:var(--faded); font-size:14px; margin-top:6px}
+  .verdict.v-good{border-color:var(--good); background:var(--good-bg)}
+  .verdict.v-good .word{color:var(--good)}
+  .verdict.v-warn{border-color:var(--warn); background:var(--warn-bg)}
+  .verdict.v-warn .word{color:var(--warn)}
+  .verdict.v-crit{border-color:var(--crit); background:var(--crit-bg)}
+  .verdict.v-crit .word{color:var(--crit)}
+  .gates{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:14px}
+  .gate{background:var(--raised); border:1px solid var(--line); border-left-width:4px;
+    border-radius:4px; padding:10px 14px; font-size:13.5px}
+  .gate b{display:block; font-size:14.5px; font-weight:600; margin-bottom:2px}
+  .gate .val{font-variant-numeric:tabular-nums; color:var(--faded)}
+  .gate.g-ok{border-left-color:var(--good)} .gate.g-ok b{color:var(--good)}
+  .gate.g-ng{border-left-color:var(--crit)} .gate.g-ng b{color:var(--crit)}
+  /* 数字タイル */
+  .tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px}
+  .tile{background:var(--raised); border:1px solid var(--line); border-radius:4px; padding:14px 16px}
+  .tile .k{font-size:12px; color:var(--faded); letter-spacing:.08em}
+  .tile .v{font-size:clamp(22px,4vw,27px); font-weight:600; font-variant-numeric:tabular-nums; margin-top:2px}
+  .tile .v small{font-size:13px; font-weight:400; color:var(--faded); margin-left:2px}
+  .tile .note{font-size:11.5px; color:var(--faded); margin-top:3px}
+  /* DSCRメーター */
+  .meter{margin:26px 6px 8px; position:relative; height:86px}
+  .meter .track{position:absolute; left:0; right:0; top:40px; height:2px; background:var(--line)}
+  .meter .tick{position:absolute; top:32px; width:2px; height:18px}
+  .meter .tick span{position:absolute; top:20px; left:50%; transform:translateX(-50%);
+    font-size:11px; color:var(--faded); white-space:nowrap; font-variant-numeric:tabular-nums}
+  .meter .dot{position:absolute; top:41px; width:12px; height:12px; border-radius:50%;
+    transform:translate(-50%,-50%); box-shadow:0 0 0 2px var(--paper)}
+  .meter .dlabel{position:absolute; transform:translateX(-50%); font-size:11.5px;
+    font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--ink)}
+  /* 表 */
+  .tablewrap{overflow-x:auto; border:1px solid var(--line); border-radius:4px; background:var(--raised)}
+  table{border-collapse:collapse; width:100%; min-width:520px; font-size:14px}
+  th,td{padding:9px 14px; text-align:right; border-top:1px solid var(--line); font-variant-numeric:tabular-nums}
+  thead th{border-top:none; font-size:12px; color:var(--faded); font-weight:600; letter-spacing:.08em}
+  th:first-child, td:first-child{text-align:left}
+  .chip{display:inline-block; font-size:12px; padding:1px 9px; border-radius:3px; letter-spacing:.05em}
+  .chip.ok{color:var(--good); background:var(--good-bg); border:1px solid var(--good)}
+  .chip.mid{color:var(--warn); background:var(--warn-bg); border:1px solid var(--warn)}
+  .chip.ng{color:var(--crit); background:var(--crit-bg); border:1px solid var(--crit)}
+  /* 豆知識・免責 */
+  .kome{border-left:3px solid var(--accent); background:var(--raised); border-radius:0 4px 4px 0;
+    padding:14px 18px; font-size:14px; margin-top:16px}
+  .kome b{font-weight:600}
+  footer{margin-top:52px; padding-top:18px; border-top:1px solid var(--line);
+    font-size:12px; color:var(--faded); line-height:1.9}
+  footer .credit{margin-top:10px}
+  footer .credit a{color:var(--accent)}
+  @media (prefers-reduced-motion: no-preference){
+    .verdict{transition:background .25s,border-color .25s}
+    .meter .dot{transition:left .25s}
+  }
+  input:focus-visible{outline:none}
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <header>
+    <span class="seal" aria-hidden="true">鈴</span>
+    <h1>買っていいか計算機</h1>
+    <p class="sub">一棟アパートの「退場しない」診断。<em>「買える」と「買っていい」は違う。</em></p>
+  </header>
+
+  <h2>物件と借入を入れる</h2>
+  <div class="grid" id="inputs">
+    <div class="field"><label for="price">物件価格</label>
+      <div class="inputbox"><input id="price" type="number" inputmode="decimal" value="9800" min="0" step="100"><span class="unit">万円</span></div></div>
+    <div class="field"><label for="rent">満室時の家賃収入（月）</label>
+      <div class="inputbox"><input id="rent" type="number" inputmode="decimal" value="60" min="0" step="1"><span class="unit">万円/月</span></div></div>
+    <div class="field"><label for="vac">想定空室率</label>
+      <div class="inputbox"><input id="vac" type="number" inputmode="decimal" value="10" min="0" max="80" step="1"><span class="unit">%</span></div></div>
+    <div class="field"><label for="opex">運営費率（満室家賃比）</label>
+      <div class="inputbox"><input id="opex" type="number" inputmode="decimal" value="15" min="0" max="60" step="1"><span class="unit">%</span></div></div>
+    <div class="field"><label for="loan">借入額</label>
+      <div class="inputbox"><input id="loan" type="number" inputmode="decimal" value="9300" min="0" step="100"><span class="unit">万円</span></div></div>
+    <div class="field"><label for="rate">金利（年）</label>
+      <div class="inputbox"><input id="rate" type="number" inputmode="decimal" value="2.5" min="0" max="15" step="0.05"><span class="unit">%</span></div></div>
+    <div class="field"><label for="years">返済期間</label>
+      <div class="inputbox"><input id="years" type="number" inputmode="decimal" value="35" min="1" max="50" step="1"><span class="unit">年</span></div></div>
+    <div class="field"><label for="cash">購入後に残る手元現金</label>
+      <div class="inputbox"><input id="cash" type="number" inputmode="decimal" value="300" min="0" step="50"><span class="unit">万円</span></div></div>
+  </div>
+
+  <h2>診断</h2>
+  <div class="verdict" id="verdict" role="status">
+    <div class="word" id="verdictWord">—</div>
+    <div class="why" id="verdictWhy"></div>
+  </div>
+  <div class="gates" id="gates"></div>
+
+  <h2>毎月の数字</h2>
+  <div class="tiles">
+    <div class="tile"><div class="k">毎月の返済額</div><div class="v" id="pmt">—</div><div class="note">元利均等</div></div>
+    <div class="tile"><div class="k">月次キャッシュフロー</div><div class="v" id="cf">—</div><div class="note" id="cfNote">空室・運営費・返済後</div></div>
+    <div class="tile"><div class="k">DSCR（返済余裕倍率）</div><div class="v" id="dscr">—</div><div class="note">NOI ÷ 年間返済額</div></div>
+    <div class="tile"><div class="k">満室時表面利回り</div><div class="v" id="yield">—</div><div class="note">年間満室家賃 ÷ 価格</div></div>
+  </div>
+
+  <div class="meter" aria-label="DSCRの位置（1.0が損益分岐・1.3が目安）">
+    <div class="track"></div>
+    <div class="tick" style="background:var(--crit)" id="tick10"><span>1.00 退場ライン</span></div>
+    <div class="tick" style="background:var(--good)" id="tick13"><span>1.30 目安</span></div>
+    <div class="dot" style="background:var(--ink)" id="dotBase"></div>
+    <div class="dlabel" id="dotBaseLabel" style="top:8px">平常時 —</div>
+    <div class="dot" style="background:var(--warn)" id="dotStress"></div>
+    <div class="dlabel" id="dotStressLabel" style="top:64px">複合ストレス後 —</div>
+  </div>
+
+  <h2>退場ライン——どこまで耐えるか</h2>
+  <div class="tiles">
+    <div class="tile"><div class="k">CFがゼロになる空室率</div><div class="v" id="vacMax">—</div><div class="note">これを超えると持ち出し</div></div>
+    <div class="tile"><div class="k">CFがゼロになる金利</div><div class="v" id="rateMax">—</div><div class="note">返済額見直し後ベース</div></div>
+    <div class="tile"><div class="k">耐えられる家賃下落</div><div class="v" id="rentMax">—</div><div class="note">現空室率のまま</div></div>
+  </div>
+
+  <h2>ストレステスト</h2>
+  <div class="tablewrap">
+    <table id="stress">
+      <thead><tr><th>シナリオ</th><th>月CF</th><th>DSCR</th><th>判定</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="kome">
+    <b>金利が上がった通知が来ても、翌月の返済額は変わらないことが多い。</b>
+    変動金利の元利均等では、返済額の見直しは数年ごと（5年ルール等）が一般的で、
+    見直しまでの金利上昇は「返済額」ではなく「元本の減るペース」を先に削る。
+    つまり短期のCFは無事でも、静かにデレバレッジが遅れていく——上の「金利+1%」行は、
+    見直し後にその返済額が現実になったときの姿を先に見るためのもの。
+  </div>
+
+  <footer>
+    本ツールは教育・情報提供を目的とした簡易試算です（税引前・大規模修繕/入退去費用等は運営費率に含める前提）。
+    数値の正確性・完全性は保証されず、特定の物件の購入を推奨するものではありません。
+    実際の投資判断はご自身の責任で、宅地建物取引士・税理士・金融機関等の専門家にご確認ください。
+    <div class="credit">設計：Sasasuzu ——「上流から、資産形成を考える。」／
+      考え方の全文は <a href="https://note.com/thankyoukun" target="_blank" rel="noopener">note（完全ガイド）</a> へ。</div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const inputs = ["price","rent","vac","opex","loan","rate","years","cash"].map($);
+
+  const fmt = (x,d=1) => x.toLocaleString("ja-JP",{minimumFractionDigits:d, maximumFractionDigits:d});
+
+  function pmtMonthly(loanMan, ratePct, years){
+    const n = years*12, r = ratePct/100/12;
+    if (n<=0) return 0;
+    if (r===0) return loanMan/n;
+    return loanMan*r/(1-Math.pow(1+r,-n));
+  }
+  // DSCR=1 になる金利を二分探索（見直し後の返済額ベース）
+  function rateAtDscr1(noiMonthly, loanMan, years){
+    if (noiMonthly<=0 || loanMan<=0) return null;
+    let lo=0, hi=20;
+    if (pmtMonthly(loanMan,hi,years) < noiMonthly) return null; // 20%でも余裕
+    for (let i=0;i<60;i++){
+      const mid=(lo+hi)/2;
+      (pmtMonthly(loanMan,mid,years) > noiMonthly) ? hi=mid : lo=mid;
+    }
+    return (lo+hi)/2;
+  }
+  function chip(dscr, cf){
+    if (cf>=0 && dscr>=1.3) return '<span class="chip ok">○ 健全</span>';
+    if (cf>=0)              return '<span class="chip mid">△ 薄い</span>';
+    return '<span class="chip ng">× 持ち出し</span>';
+  }
+
+  function calc(){
+    const price=+$("price").value||0, rent=+$("rent").value||0;
+    const vac=Math.min(Math.max(+$("vac").value||0,0),95)/100;
+    const opex=Math.min(Math.max(+$("opex").value||0,0),95)/100;
+    const loan=+$("loan").value||0, rate=+$("rate").value||0;
+    const years=Math.max(+$("years").value||1,1), cash=+$("cash").value||0;
+
+    const pmt = pmtMonthly(loan,rate,years);
+    const noiM = rent*(1-vac-opex);           // 月次NOI
+    const cfM  = noiM - pmt;                  // 月次CF
+    const dscr = pmt>0 ? noiM/pmt : Infinity;
+    const gy   = price>0 ? rent*12/price*100 : 0;
+
+    // 退場ライン
+    const vacMax  = Math.max(0, (1-opex-pmt/Math.max(rent,1e-9))*100);
+    const rMax    = rateAtDscr1(noiM, loan, years);
+    const rentMax = dscr>0 && isFinite(dscr) ? Math.max(0,(1-1/dscr)*100) : 0;
+
+    // ストレス：金利+1% / 空室+10pt / 家賃▲10% / 複合
+    const pmtR1 = pmtMonthly(loan,rate+1,years);
+    const rows = [
+      ["いまの想定", cfM, dscr],
+      ["金利 +1%（見直し後）", noiM-pmtR1, pmtR1>0?noiM/pmtR1:Infinity],
+      ["空室 +10pt", rent*(1-(vac+0.10)-opex)-pmt, pmt>0?rent*(1-(vac+0.10)-opex)/pmt:Infinity],
+      ["家賃 ▲10%", rent*0.9*(1-vac-opex)-pmt, pmt>0?rent*0.9*(1-vac-opex)/pmt:Infinity],
+    ];
+    const comboNoi = rent*0.95*(1-(vac+0.10)-opex);
+    const comboCf  = comboNoi - pmtR1;
+    const comboDscr= pmtR1>0?comboNoi/pmtR1:Infinity;
+    rows.push(["複合（金利+1%・空室+10pt・家賃▲5%）", comboCf, comboDscr]);
+
+    // 表示
+    $("pmt").innerHTML = fmt(pmt)+"<small>万円</small>";
+    $("cf").innerHTML  = fmt(cfM)+"<small>万円</small>";
+    $("cf").style.color = cfM>=0 ? "" : "var(--crit)";
+    $("dscr").textContent = isFinite(dscr)?fmt(dscr,2):"—";
+    $("yield").innerHTML = fmt(gy,2)+"<small>%</small>";
+    $("vacMax").innerHTML = fmt(vacMax)+"<small>%</small>";
+    $("rateMax").innerHTML = rMax===null ? "20%超" : fmt(rMax,2)+"<small>%</small>";
+    $("rentMax").innerHTML = "▲"+fmt(rentMax)+"<small>%</small>";
+
+    // ゲート
+    const g1 = dscr>=1.3, g2 = comboCf>=0, g3 = cash >= pmt*6;
+    $("gates").innerHTML = [
+      [g1,"ゲート1｜平常時DSCR 1.3以上", isFinite(dscr)?("DSCR "+fmt(dscr,2)):"—"],
+      [g2,"ゲート2｜複合ストレスでもCF≧0", "複合後 "+fmt(comboCf)+"万円/月"],
+      [g3,"ゲート3｜手元に返済6ヶ月分", "現金 "+fmt(cash,0)+"万円 / 必要 "+fmt(pmt*6,0)+"万円"],
+    ].map(([ok,t,v])=>`<div class="gate ${ok?"g-ok":"g-ng"}"><b>${ok?"○":"×"} ${t}</b><span class="val">${v}</span></div>`).join("");
+
+    const passed = [g1,g2,g3].filter(Boolean).length;
+    const v = $("verdict"), w=$("verdictWord"), y=$("verdictWhy");
+    v.className="verdict "+(passed===3?"v-good":passed===2?"v-warn":"v-crit");
+    if (passed===3){ w.textContent="「買っていい」に近い"; y.textContent="3つのゲートを通過。あとは立地・修繕履歴・出口という数字の外側を確かめる番。"; }
+    else if (passed===2){
+      const miss = !g1?"平常時の余裕（DSCR）":!g2?"不況が重なった時の耐久力":"手元現金の厚み";
+      w.textContent="条件つき——まだ決めない";
+      y.textContent="足りないのは「"+miss+"」。価格交渉・頭金・積立のどれかで埋まるかを先に計算する。";
+    } else { w.textContent="まだ「買える」だけ"; y.textContent="融資が付くことと、持ち続けられることは別の話。この条件で買うと、退場リスクを抱えて眠ることになる。"; }
+
+    // メーター（0.8〜2.0）
+    const pos = d => Math.min(Math.max((d-0.8)/(2.0-0.8),0),1)*100;
+    $("tick10").style.left = pos(1.0)+"%";
+    $("tick13").style.left = pos(1.3)+"%";
+    const b = isFinite(dscr)?dscr:2.0, s = isFinite(comboDscr)?comboDscr:2.0;
+    $("dotBase").style.left = pos(b)+"%";
+    $("dotBaseLabel").style.left = pos(b)+"%";
+    $("dotBaseLabel").textContent = "平常時 "+ (isFinite(dscr)?fmt(dscr,2):"—");
+    $("dotStress").style.left = pos(s)+"%";
+    $("dotStressLabel").style.left = pos(s)+"%";
+    $("dotStressLabel").textContent = "複合ストレス後 "+(isFinite(comboDscr)?fmt(comboDscr,2):"—");
+
+    // ストレス表
+    $("stress").querySelector("tbody").innerHTML = rows.map(([name,c,d])=>
+      `<tr><td>${name}</td><td style="${c<0?'color:var(--crit)':''}">${fmt(c)}万円</td><td>${isFinite(d)?fmt(d,2):"—"}</td><td>${chip(d,c)}</td></tr>`).join("");
+  }
+
+  inputs.forEach(el=>el.addEventListener("input",calc));
+  calc();
+})();
+</script>
+
+</body>
+</html>
